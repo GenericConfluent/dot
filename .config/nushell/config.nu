@@ -6,7 +6,6 @@ use ~/.cache/starship/init.nu
 source ~/.cache/zoxide/init.nu
 
 alias tmux = tmux -u2
-alias bat = batcat
 alias seek = ^find
 
 # For more information on defining custom themes, see
@@ -795,3 +794,49 @@ $env.config = {
         }
     ]
 }
+
+# Recursively find Rust projects under `path` and delete their target/ dirs.
+# Only removes dirs cargo created (they contain CACHEDIR.TAG).
+def cargo-clean-all [
+    path: path = "."    # root to search from
+    --dry-run (-n)      # list what would be removed without deleting
+    --yes (-y)          # skip the confirmation prompt
+] {
+    let targets = (
+        glob $"($path | path expand)/**/Cargo.toml" --exclude ["**/target/**" "**/.git/**" "**/node_modules/**"]
+        | each {|manifest| $manifest | path dirname | path join "target" }
+        | where {|dir| ($dir | path join "CACHEDIR.TAG" | path exists) }
+        | uniq
+        | each {|dir| { path: $dir, size: (du $dir | get 0.physical) } }
+        | sort-by size --reverse
+    )
+
+    if ($targets | is-empty) {
+        print "No target directories found."
+        return
+    }
+
+    print ($targets | append { path: "TOTAL", size: ($targets | get size | math sum) })
+
+    if $dry_run { return }
+
+    if not $yes {
+        let answer = (input $"Delete ($targets | length) target directories? [y/N] ")
+        if ($answer | str downcase) != "y" {
+            print "Aborted."
+            return
+        }
+    }
+
+    $targets | each {|t| rm -r $t.path; print $"removed ($t.path)" } | ignore
+}
+
+# direnv (installed via Home Manager): load a project's .envrc / flake dev
+# shell when entering it. No-op until direnv is on PATH.
+$env.config.hooks.pre_prompt = ($env.config.hooks.pre_prompt | append {||
+    if (which direnv | is-empty) { return }
+    direnv export json | from json | default {} | load-env
+    if 'ENV_CONVERSIONS' in $env and 'PATH' in $env.ENV_CONVERSIONS {
+        $env.PATH = do $env.ENV_CONVERSIONS.PATH.from_string $env.PATH
+    }
+})

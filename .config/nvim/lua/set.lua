@@ -24,3 +24,10 @@ vim.opt.termguicolors = true
 vim.opt.scrolloff = 3
 
 vim.opt.updatetime = 50
+
+vim.filetype.add({
+  extension = {
+    pl = 'prolog',
+    wesl = 'wgsl',
+  },
+})

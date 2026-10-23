@@ -1,40 +1,54 @@
-return  {
+return {
     {
-        "nvim-treesitter/nvim-treesitter",
+        "neovim-treesitter/nvim-treesitter",
+        branch = "main",
+        build = ":TSUpdate",
+        lazy = false,
+        dependencies = { "neovim-treesitter/treesitter-parser-registry" },
         config = function()
-            local parser_config = require("nvim-treesitter.parsers").get_parser_configs()
-            parser_config.dbdia = {
-                install_info = {
-                    url = "https://github.com/GenericConfluent/tree-sitter-erd",
-                    files = {"src/parser.c"},
-                    branch = "main",
-                    requires_generate_from_grammar = true,
-                    generate_requires_npm = false,
+            -- WESL (extended WGSL) isn't in the parser registry; its grammar
+            -- repo ships both the parser and queries, and handles plain WGSL.
+            require("nvim-treesitter").setup({
+                local_parsers = {
+                    wesl = {
+                        source = {
+                            type = "self_contained",
+                            url = "https://github.com/wgsl-tooling-wg/tree-sitter-wesl",
+                            semver = false,
+                            queries_path = "queries",
+                        },
+                        -- Pinned SHA: version discovery only runs for registry
+                        -- parsers, not local_parsers; bump manually to update.
+                        parser_manifest = {
+                            parser_version = "3fa2b96bf5c217dae9bf663e2051fcdad0762c19",
+                        },
+                        filetypes = { "wesl", "wgsl" },
+                    },
                 },
-                filetype = "dbdia"
-            }
-            vim.treesitter.language.register("dbdia", "dbdia")
+            })
+            vim.filetype.add({ extension = { wesl = "wesl" } })
+            -- The plugin only registers filetypes for registry entries, not
+            -- local_parsers, so map wgsl buffers to the wesl parser ourselves.
+            vim.treesitter.language.register("wesl", { "wesl", "wgsl" })
 
+            -- The registry names the parser janet_simple, but nvim detects
+            -- .janet files as filetype "janet".
+            vim.treesitter.language.register("janet_simple", "janet")
 
-            require("nvim-treesitter.configs").setup({
-                ensure_installed = { "c", "lua", "rust", "zig", "haskell", "python", "glsl", "kotlin" },
-                sync_install = false,
-                auto_install = false,
-                highlight = {
-                    enable = true,
-                    additional_vim_regex_highlighting = false,
-                }
+            require("nvim-treesitter").install({
+                "c", "lua", "rust", "zig", "haskell", "python", "glsl", "kotlin", "wesl", "janet_simple",
+                -- svelte's highlights/injections inherit html and inject js/ts/css;
+                -- html_tags/ecma/jsx are query-only bundles those grammars inherit from
+                "svelte", "html", "html_tags", "javascript", "typescript", "ecma", "jsx", "css", "scss",
+            })
+
+            -- Highlighting is opt-in per buffer on the main branch; start it
+            -- whenever a parser exists for the filetype.
+            vim.api.nvim_create_autocmd("FileType", {
+                callback = function(args)
+                    pcall(vim.treesitter.start, args.buf)
+                end,
             })
         end,
     },
-    { 
-        "nvim-treesitter/playground"
-    },
-    {
-        "GenericConfluent/tree-sitter-erd",
-        dependencies = {"nvim-treesitter/nvim-treesitter"},
-        config = function()
-            require("erd").setup()
-        end,
-    }
 }

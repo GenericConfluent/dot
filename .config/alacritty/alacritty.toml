@@ -35,3 +35,8 @@ size = 14
 normal = { family = "MonaspiceNe Nerd Font" }
 
 [terminal]
+
+[[keyboard.bindings]]
+key = "Return"
+mods = "Shift"
+chars = "\u001B\r"

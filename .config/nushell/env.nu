@@ -91,3 +91,98 @@ zoxide init nushell | save -f ~/.cache/zoxide/init.nu
 if ("__zoxide_hooked" in $env) {
     $env.__zoxide_hooked = ($env.__zoxide_hooked == "true")
 }
+def "parse vars" [] {
+  $in | from csv --noheaders --no-infer | rename 'op' 'name' 'value'
+}
+
+def --env "update-env" [] {
+  for $var in $in {
+    if $var.op == "set" {
+      if ($var.name =~ '(?i)^path$') {
+        $env.PATH = ($var.value | split row (char esep))
+      } else {
+        load-env {($var.name): $var.value}
+      }
+    } else if $var.op == "hide" {
+      try { hide-env $var.name }
+    }
+  }
+}
+# Nix: the Determinate installer only hooks bash/zsh/fish, so mirror
+# /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh here.
+let nix_link = if ($env.HOME | path join ".local/state/nix/profile" | path exists) {
+    $env.HOME | path join ".local/state/nix/profile"
+} else {
+    $env.HOME | path join ".nix-profile"
+}
+$env.NIX_PROFILES = $"/nix/var/nix/profiles/default ($nix_link)"
+$env.XDG_DATA_DIRS = (
+    $env.XDG_DATA_DIRS? | default "/usr/local/share:/usr/share" | split row (char esep)
+    | append [($nix_link | path join "share") "/nix/var/nix/profiles/default/share"]
+    | uniq | str join (char esep)
+)
+if ("NIX_SSL_CERT_FILE" not-in $env) and ("/etc/ssl/certs/ca-certificates.crt" | path exists) {
+    $env.NIX_SSL_CERT_FILE = "/etc/ssl/certs/ca-certificates.crt"
+}
+
+# PATH is built from the inherited one each startup (deduped) instead of a
+# hardcoded snapshot, so new entries like Nix's aren't thrown away.
+$env.PATH = (
+    $env.PATH | split row (char esep)
+    | prepend [
+        ($nix_link | path join "bin")
+        "/nix/var/nix/profiles/default/bin"
+        "/usr/local/cuda-12.9/bin"
+        ($env.HOME | path join ".elan/bin")
+        ($env.HOME | path join ".local/bin")
+        ($env.HOME | path join ".npm-global")
+        ($env.HOME | path join ".cargo/bin")
+        ($env.HOME | path join ".deno/bin")
+    ]
+    | append [($env.HOME | path join ".npm-global/bin")]
+    | uniq
+)
+
+export-env {
+  $env.__MISE_ORIG_PATH = ($env.PATH | str join (char esep))
+  $env.PATH = ($env.PATH | prepend ($env.HOME | path join ".local/share/mise/shims"))
+
+  '' | parse vars | update-env
+  $env.MISE_SHELL = "nu"
+  let mise_hook = {
+    condition: { "MISE_SHELL" in $env }
+    code: { mise_hook }
+  }
+  add-hook hooks.pre_prompt $mise_hook
+  add-hook hooks.env_change.PWD $mise_hook
+}
+
+def --env add-hook [field: cell-path new_hook: any] {
+  let field = $field | split cell-path | update optional true | into cell-path
+  let old_config = $env.config? | default {}
+  let old_hooks = $old_config | get $field | default []
+  $env.config = ($old_config | upsert $field ($old_hooks ++ [$new_hook]))
+}
+
+export def --env --wrapped main [command?: string, --help, ...rest: string] {
+  let commands = ["deactivate", "shell", "sh"]
+
+  if ($command == null) {
+    ^"/home/generic/.local/bin/mise"
+  } else if ($command == "activate") {
+    $env.MISE_SHELL = "nu"
+  } else if ($command in $commands) {
+    ^"/home/generic/.local/bin/mise" $command ...$rest
+    | parse vars
+    | update-env
+  } else {
+    ^"/home/generic/.local/bin/mise" $command ...$rest
+  }
+}
+
+def --env mise_hook [] {
+  ^"/home/generic/.local/bin/mise" hook-env -s nu
+    | parse vars
+    | update-env
+}
+

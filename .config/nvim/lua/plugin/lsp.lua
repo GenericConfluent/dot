@@ -51,11 +51,16 @@ return {
             -- Then enable them using vim.lsp.enable()
             
             -- Clangd with custom configuration
+            -- Ubuntu only ships a versioned binary (clangd-18), so fall back to it.
+            -- compile_commands.json is found automatically in <root>/build/.
             vim.lsp.config('clangd', {
                 cmd = {
-                    "clangd",
+                    vim.fn.executable("clangd") == 1 and "clangd" or "clangd-18",
                     "--header-insertion=never",
                     "--fallback-style=llvm",
+                    "--background-index",
+                    -- Let clangd ask gcc for its system include paths.
+                    "--query-driver=/usr/bin/c++,/usr/bin/g++*,/usr/bin/gcc*,/usr/bin/clang*",
                 }
             })
             vim.lsp.enable('clangd')
@@ -90,6 +95,9 @@ return {
             
             -- Kotlin Language Server with default configuration
             vim.lsp.enable('kotlin_language_server')
+
+            -- Odin Language Server with defaults
+            vim.lsp.enable('ols')
         end
     },
     {
