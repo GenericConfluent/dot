@@ -37,6 +37,8 @@ return {
 
             require("nvim-treesitter").install({
                 "c", "lua", "rust", "zig", "haskell", "python", "glsl", "kotlin", "wesl", "janet_simple",
+                -- heex is injected into ~H sigils; eex covers .eex/.leex templates
+                "elixir", "heex", "eex",
                 -- svelte's highlights/injections inherit html and inject js/ts/css;
                 -- html_tags/ecma/jsx are query-only bundles those grammars inherit from
                 "svelte", "html", "html_tags", "javascript", "typescript", "ecma", "jsx", "css", "scss",

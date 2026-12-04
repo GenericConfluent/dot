@@ -8,6 +8,14 @@ source ~/.cache/zoxide/init.nu
 alias tmux = tmux -u2
 alias seek = ^find
 
+# Run dragon-runner from ~/tools/Dragon-Runner. It is installed in editable mode
+# into a venv outside the repo, so source changes are picked up immediately.
+# To (re)create: uv venv ~/.cache/dragon-runner/venv
+#   uv pip install --python ~/.cache/dragon-runner/venv/bin/python -e ~/tools/Dragon-Runner
+def --wrapped dragon-runner [...args] {
+    ^($env.HOME | path join ".cache/dragon-runner/venv/bin/dragon-runner") ...$args
+}
+
 # For more information on defining custom themes, see
 # https://www.nushell.sh/book/coloring_and_theming.html
 # And here is the theme collection
@@ -840,3 +848,8 @@ $env.config.hooks.pre_prompt = ($env.config.hooks.pre_prompt | append {||
         $env.PATH = do $env.ENV_CONVERSIONS.PATH.from_string $env.PATH
     }
 })
+
+# Aliases mirrored from ~/.bashrc
+alias antlr4 = ^java -Xmx500M org.antlr.v4.Tool
+alias grun = ^java org.antlr.v4.gui.TestRig
+alias gem5 = ^($env.GEM_PATH | path join "build/ALL/gem5.opt")

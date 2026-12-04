@@ -7,6 +7,12 @@ vim.api.nvim_create_autocmd('LspAttach', {
         -- Enable completion triggered by <c-x><c-o>
         vim.bo[ev.buf].omnifunc = 'v:lua.vim.lsp.omnifunc'
 
+        -- Leave hover to basedpyright so K doesn't show ruff's docs too.
+        local client = vim.lsp.get_client_by_id(ev.data.client_id)
+        if client and client.name == 'ruff' then
+            client.server_capabilities.hoverProvider = false
+        end
+
         -- Buffer local mappings.
         -- See `:help vim.lsp.*` for documentation on any of the below functions
         local opts = { buffer = ev.buf, remap = false }
@@ -65,8 +71,10 @@ return {
             })
             vim.lsp.enable('clangd')
             
-            -- Pyright with default configuration
-            vim.lsp.enable('pyright')
+            -- Python: basedpyright for types, ruff for lint/format.
+            -- Both come from the project's .venv (via direnv).
+            vim.lsp.enable('basedpyright')
+            vim.lsp.enable('ruff')
             
             -- Lua LS with custom settings
             vim.lsp.config('lua_ls', {
@@ -98,6 +106,20 @@ return {
 
             -- Odin Language Server with defaults
             vim.lsp.enable('ols')
+
+            -- ElixirLS must be built against the project's OTP, so it comes
+            -- from the project's nix devShell (via direnv) rather than globally.
+            vim.lsp.enable('elixirls')
+
+            -- Typst: tinymist (successor to the deprecated typst-lsp).
+            -- typstyle formatting so the format-on-save autocmd works.
+            vim.lsp.config('tinymist', {
+                settings = {
+                    formatterMode = 'typstyle',
+                    exportPdf = 'never',
+                }
+            })
+            vim.lsp.enable('tinymist')
         end
     },
     {

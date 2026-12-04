@@ -99,21 +99,56 @@ if ("NIX_SSL_CERT_FILE" not-in $env) and ("/etc/ssl/certs/ca-certificates.crt" |
     $env.NIX_SSL_CERT_FILE = "/etc/ssl/certs/ca-certificates.crt"
 }
 
+# Mirrored from ~/.bashrc (keep in sync).
+# CMPUT 429
+$env.C429_RESOURCES = ($env.HOME | path join "tools/429-resources")
+$env.GEM_PATH = ($env.C429_RESOURCES | path join "gem5")
+$env.GEM_CONFIGS = $"($env.C429_RESOURCES)/gem5/configs,"
+$env.GEM_TESTS = $"($env.C429_RESOURCES)/gem5/tests,"
+$env.GEM5_CONFIG = ($env.C429_RESOURCES | path join "benchmarks/sources.json")
+$env.GEM5_RESOURCE_DIR = ($env.GEM_PATH | path join ".gem5-resources")
+$env.CC = "gcc-11"
+$env.CXX = "g++-11"
+
+# GPGPU-SIM / Isaac Sim
+$env.CUDA_INSTALL_PATH = "/usr/lib/cuda"
+$env.ISAACSIM_PATH = ($env.HOME | path join "isaacsim")
+$env.ISAACSIM_PYTHON = ($env.ISAACSIM_PATH | path join "python.sh")
+$env.ISAACSIM = ($env.ISAACSIM_PATH | path join "isaac-sim.sh")
+
+# CMPUT 415
+$env.ANTLR_INS = ($env.HOME | path join "tools/antlr/antlr4-install")
+$env.ANTLR_JAR = ($env.HOME | path join "tools/antlr/antlr-install/bin/antlr-4.13.0-complete.jar")
+$env.CLASSPATH = (
+    $env.CLASSPATH? | default "" | split row (char esep) | where $it != ""
+    | prepend $env.ANTLR_JAR | uniq | str join (char esep)
+)
+$env.MLIR_INS = ($env.HOME | path join "tools/llvm-build")
+$env.MLIR_DIR = $"($env.MLIR_INS)/lib/cmake/mlir/"
+
 # PATH is built from the inherited one each startup (deduped) instead of a
 # hardcoded snapshot, so new entries like Nix's aren't thrown away.
+let personal = [
+    ($env.MLIR_INS | path join "bin")
+    ($nix_link | path join "bin")
+    "/nix/var/nix/profiles/default/bin"
+    "/usr/local/cuda-12.9/bin"
+    ($env.HOME | path join ".elan/bin")
+    ($env.HOME | path join ".local/bin")
+    ($env.HOME | path join ".npm-global")
+    ($env.HOME | path join ".cargo/bin")
+    ($env.HOME | path join ".deno/bin")
+]
+let inherited = ($env.PATH | split row (char esep))
+# Entries already present keep their place, so a shell started inside a
+# dev shell (nix develop, direnv) doesn't push its tools behind these.
 $env.PATH = (
-    $env.PATH | split row (char esep)
-    | prepend [
-        ($nix_link | path join "bin")
-        "/nix/var/nix/profiles/default/bin"
-        "/usr/local/cuda-12.9/bin"
-        ($env.HOME | path join ".elan/bin")
-        ($env.HOME | path join ".local/bin")
-        ($env.HOME | path join ".npm-global")
-        ($env.HOME | path join ".cargo/bin")
-        ($env.HOME | path join ".deno/bin")
+    $inherited
+    | prepend ($personal | where {|p| $p not-in $inherited })
+    | append [
+        ($env.HOME | path join ".npm-global/bin")
+        ($env.HOME | path join "Android/Sdk/platform-tools")
     ]
-    | append [($env.HOME | path join ".npm-global/bin")]
     | uniq
 )
 
